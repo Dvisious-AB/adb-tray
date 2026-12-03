@@ -1,0 +1,85 @@
+name: Chocolatey
+
+# Packs and pushes the Chocolatey package for a release that already exists.
+# Runs after the Release workflow finishes for a v* tag, or by hand
+# (workflow_dispatch) with an explicit version, for example to publish a
+# release that predates this workflow. The setup program's real SHA-256 is
+# computed from the downloaded release file and written into the package copy
+# being packed, so no checksum has to be committed first.
+#
+# Needs the secret CHOCOLATEY_API_KEY (the maintainer's Chocolatey account).
+# A first version of a package waits in Chocolatey's moderation queue.
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version to publish, without the v (default: the VERSION file)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chocolatey
+  cancel-in-progress: false
+
+jobs:
+  chocolatey:
+    name: chocolatey
+    runs-on: windows-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    steps:
+      # For workflow_run the checkout must be the tag the release was built from,
+      # so the nuspec being packed is that release's copy.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_branch || github.ref }}
+
+      - name: Version and setup checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          $version = $env:INPUT_VERSION
+          if (-not $version -and $env:RUN_BRANCH) { $version = $env:RUN_BRANCH -replace '^v', '' }
+          if (-not $version) { $version = (Get-Content VERSION -Raw).Trim() }
+          $setup = "adb-tray-$version-windows-x64-setup.exe"
+          gh release download "v$version" --pattern $setup --dir dist
+          if ($LASTEXITCODE -ne 0) { throw "release v$version or its setup program was not found" }
+          $sha = (Get-FileHash "dist/$setup" -Algorithm SHA256).Hash.ToLower()
+          "VERSION=$version" | Out-File -Append $env:GITHUB_ENV
+          "SETUP_SHA256=$sha" | Out-File -Append $env:GITHUB_ENV
+          "Publishing adb-tray $version, setup SHA-256 $sha"
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          $nuspec = "packaging/chocolatey/adb-tray.nuspec"
+          (Get-Content $nuspec -Raw) -replace '<version>[^<]*</version>', "<version>$env:VERSION</version>" |
+            Set-Content $nuspec -NoNewline
+          $install = "packaging/chocolatey/tools/chocolateyinstall.ps1"
+          (Get-Content $install -Raw) `
+            -replace "\`$version = '[^']*'", "`$version = '$env:VERSION'" `
+            -replace "Checksum64(\s+)= '[^']*'", "Checksum64`$1= '$env:SETUP_SHA256'" |
+            Set-Content $install -NoNewline
+          choco pack $nuspec --outputdirectory dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist/*.nupkg | ForEach-Object { $_.Name }
+
+      - name: Push
+        shell: pwsh
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        run: |
+          if (-not $env:CHOCOLATEY_API_KEY) { throw "the secret CHOCOLATEY_API_KEY is not set" }
+          choco push "dist/adb-tray.$env:VERSION.nupkg" --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
