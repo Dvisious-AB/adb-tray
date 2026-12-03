@@ -6,8 +6,8 @@
 class AdbTray < Formula
   desc "Menu bar app for adb devices and scrcpy screen mirroring"
   homepage "https://appninjas.se/en/appar/adb"
-  url "https://github.com/Dvisious-AB/adb-tray/archive/refs/tags/v1.0.0.tar.gz"
-  sha256 "36ac9a77d737aeed756343d094bd65558108d83706889a4854e26fa9b0833ecf"
+  url "https://github.com/Dvisious-AB/adb-tray/archive/refs/tags/v1.1.0.tar.gz"
+  sha256 "c036e200ff1db9699a01c001b5e83f050918271f7fd79fdb87d1d7c92c9f4911"
   # The code is MIT. The Appninjas name and logo in the app icon are not; see NOTICE.
   license "MIT"
   head "https://github.com/Dvisious-AB/adb-tray.git", branch: "main"
