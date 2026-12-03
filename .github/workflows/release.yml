@@ -115,7 +115,8 @@ jobs:
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host }
-          & $iscc "/DMyAppVersion=$env:VERSION" "/DSourceDir=rust\target\release" "/Odist" packaging\windows\adb-tray.iss
+          $src = (Resolve-Path rust\target\release).Path
+          & $iscc "/DMyAppVersion=$env:VERSION" "/DSourceDir=$src" "/Odist" packaging\windows\adb-tray.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "SETUP=dist/adb-tray-$env:VERSION-windows-x64-setup.exe" | Out-File -Append $env:GITHUB_ENV
 
