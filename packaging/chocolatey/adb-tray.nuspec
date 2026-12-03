@@ -10,7 +10,7 @@
     <owners>Dvisious AB</owners>
     <projectUrl>https://appninjas.se/appar/adb</projectUrl>
     <projectSourceUrl>https://github.com/Dvisious-AB/adb-tray</projectSourceUrl>
-    <docsUrl>https://appninjas.se/adb/help/en</docsUrl>
+    <docsUrl>https://github.com/Dvisious-AB/adb-tray#readme</docsUrl>
     <bugTrackerUrl>https://github.com/Dvisious-AB/adb-tray/issues</bugTrackerUrl>
     <licenseUrl>https://github.com/Dvisious-AB/adb-tray/blob/main/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
