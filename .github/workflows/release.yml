@@ -110,18 +110,52 @@ jobs:
           Compress-Archive -Path package/* -DestinationPath $zip
           "ZIP=$zip" | Out-File -Append $env:GITHUB_ENV
 
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host }
+          & $iscc "/DMyAppVersion=$env:VERSION" "/DSourceDir=rust\target\release" "/Odist" packaging\windows\adb-tray.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "SETUP=dist/adb-tray-$env:VERSION-windows-x64-setup.exe" | Out-File -Append $env:GITHUB_ENV
+
       - name: Attach to the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber
-          sha="$(sha256sum "$ZIP" | cut -d' ' -f1)"
+          gh release upload "$GITHUB_REF_NAME" "$ZIP" "$SETUP" --clobber
+          setup_sha="$(sha256sum "$SETUP" | cut -d' ' -f1)"
+          zip_sha="$(sha256sum "$ZIP" | cut -d' ' -f1)"
           {
             echo "### winget and Chocolatey"
-            echo "Windows zip: \`$ZIP\`"
+            echo "Windows setup: \`$SETUP\`"
             echo '```text'
-            echo "InstallerSha256 / Checksum64: $sha"
+            echo "InstallerSha256 / Checksum64: $setup_sha"
             echo '```'
+            echo "Portable zip \`$ZIP\` SHA-256: \`$zip_sha\`"
             echo "See packaging/winget/README.md and packaging/chocolatey/README.md."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  macos:
+    name: macos
+    needs: release
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the app
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          macos/build-app.sh --version "${GITHUB_REF_NAME#v}" --output build
+
+      # The app is ad-hoc signed (see macos/build-app.sh), so a downloaded copy
+      # needs a right-click and Open the first time; Homebrew users build locally
+      # and never see that. ditto keeps the bundle's resource fork data intact.
+      - name: Package
+        run: ditto -c -k --sequesterRsrc --keepParent "build/Appninjas ADB.app" "adb-tray-$VERSION-macos.zip"
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "adb-tray-$VERSION-macos.zip" --clobber
