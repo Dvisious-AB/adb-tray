@@ -65,22 +65,33 @@ brew services start adb-tray                  # start now and at every login
 
 Update with `brew upgrade adb-tray`, then `brew services restart adb-tray`.
 
-### Windows (winget or Chocolatey)
+Without Homebrew, download `adb-tray-<version>-macos.zip` from a
+[release](https://github.com/Dvisious-AB/adb-tray/releases), unpack it and move **Appninjas ADB.app**
+to Applications. The downloaded app is ad-hoc signed, so the first start is right-click → **Open**
+(or *Open Anyway* under System Settings → Privacy & Security). It still needs `adb` and `scrcpy`:
+`brew install --cask android-platform-tools` and `brew install scrcpy`, or the same tools from
+elsewhere on the PATH.
+
+### Windows (installer, winget or Chocolatey)
+
+Download `adb-tray-<version>-windows-x64-setup.exe` from a
+[release](https://github.com/Dvisious-AB/adb-tray/releases) and run it, or install the same setup
+program with a package manager (both also install scrcpy, which contains adb):
 
 ```powershell
-winget install Dvisious.AppninjasADB      # also installs scrcpy, which contains adb
-choco install adb-tray                    # the same from Chocolatey
+winget install Dvisious.AppninjasADB
+choco install adb-tray
 ```
 
-Start it with `adb-tray` or from the Start menu's search. The icon appears among the hidden icons in
-the notification area; drag it onto the taskbar to keep it visible. The program is a single
-`adb-tray.exe`, also attached to every [release](https://github.com/Dvisious-AB/adb-tray/releases).
-It is not code-signed, so SmartScreen may ask before the first start.
+Start it from the Start menu. The icon appears among the hidden icons in the notification area; drag
+it onto the taskbar to keep it visible. A portable `adb-tray-<version>-windows-x64.zip` with the
+single `adb-tray.exe` is attached to every release for anyone who prefers no installer. Neither the
+setup program nor the program is code-signed, so SmartScreen may ask before the first start. A direct
+download also needs `adb` and `scrcpy` on the PATH, for example `winget install Genymobile.scrcpy`.
 
 To start it at every login, tick **Start at login** in its menu. Untick it there, or turn it off under
 *Startup apps* in Task Manager or Settings. It is stored for your user only, under
-`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. `choco uninstall` removes it; with winget,
-untick it before `winget uninstall`.
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, and the uninstaller removes it.
 
 The Windows version is written in Rust (`rust/`) and is meant to replace the Python and Swift versions
 on Linux and macOS as well.

@@ -127,7 +127,22 @@ jobs:
           "$exe" --version | tee version.txt
           grep -qx "adb-tray $(tr -d '[:space:]' < VERSION)" version.txt
 
+      # Compile the Inno Setup installer too, so packaging/windows/adb-tray.iss
+      # is checked on every pull request and not first at release time.
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host }
+          $version = (Get-Content VERSION -Raw).Trim()
+          $src = (Resolve-Path rust\target\release).Path
+          & $iscc "/DMyAppVersion=$version" "/DSourceDir=$src" "/Odist" packaging\windows\adb-tray.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist | ForEach-Object { "$($_.Name)  $($_.Length) bytes" }
+
       - uses: actions/upload-artifact@v4
         with:
           name: adb-tray-windows
-          path: rust/target/release/adb-tray.exe
+          path: |
+            rust/target/release/adb-tray.exe
+            dist/*-setup.exe
