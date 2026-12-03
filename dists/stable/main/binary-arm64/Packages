@@ -18,3 +18,23 @@ Description: Appninjas ADB: Android devices in the system tray
  screen with scrcpy, rotate it, take a screenshot, open adb shell and
  connect over Wi-Fi, without opening a terminal. Built for Cinnamon (XApp).
 
+Package: adb-tray
+Architecture: all
+Version: 1.1.0
+Priority: optional
+Section: utils
+Maintainer: Anders Elmén <anders@need2code.se>
+Installed-Size: 132
+Depends: python3, python3-gi, gir1.2-gtk-3.0, gir1.2-xapp-1.0, libnotify-bin, adb, scrcpy
+Filename: pool/main/a/adb-tray/adb-tray_1.1.0_all.deb
+Size: 10364
+MD5sum: 0882fb67ce19aee34cea517ff127e9a1
+SHA1: 7d4a251f9f31347fed16acc00893fa5ef8234aa8
+SHA256: 1f7982ac191a548aa33079c5f5455ff06467f30e9f445f225f0b2aaf6aec8ef8
+SHA512: e0857db1fa7ec89c1581a7a8321c28376ec5b08ae602cccfd81367abb774d22bf3d6618045f428472a68626e462133698702297ebaa85d4a418d4f9b24fb5710
+Homepage: https://appninjas.se/appar/adb
+Description: Appninjas ADB: Android devices in the system tray
+ A tray icon that lists the devices adb sees. From its menu you mirror a
+ screen with scrcpy, rotate it, take a screenshot, open adb shell and
+ connect over Wi-Fi, without opening a terminal. Built for Cinnamon (XApp).
+
