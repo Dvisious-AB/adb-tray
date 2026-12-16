@@ -117,6 +117,17 @@ impl Tools {
         command
     }
 
+    /// Runs `program` and returns its standard output only, or nothing when it fails to start or
+    /// times out. For output that is parsed: adb writes warnings such as "adb server version (41)
+    /// doesn't match this client" to standard error.
+    pub fn stdout(&self, program: &Path, args: &[&str], timeout: Duration) -> Vec<u8> {
+        let mut command = self.command(program);
+        command.args(args).stdin(Stdio::null());
+        run_with_timeout(command, timeout)
+            .map(|output| output.stdout)
+            .unwrap_or_default()
+    }
+
     /// Runs `program` and returns its exit code and combined output; gives up after `timeout`.
     pub fn run(&self, program: &Path, args: &[&str], timeout: Duration) -> (i32, Vec<u8>) {
         let mut command = self.command(program);
@@ -244,6 +255,12 @@ mod tests {
             );
             assert_eq!(code, 3);
             assert_eq!(String::from_utf8_lossy(&output), "out\nerr\n");
+            let output = tools.stdout(
+                Path::new("/bin/sh"),
+                &["-c", "echo out; echo err >&2"],
+                Duration::from_secs(5),
+            );
+            assert_eq!(String::from_utf8_lossy(&output), "out\n");
             let (code, output) =
                 tools.run(Path::new("/bin/sleep"), &["5"], Duration::from_millis(200));
             assert_eq!((code, output.as_slice()), (1, b"timeout".as_slice()));

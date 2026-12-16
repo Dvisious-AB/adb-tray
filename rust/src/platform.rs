@@ -26,15 +26,20 @@ pub fn attach_console() {
 #[cfg(not(windows))]
 pub fn attach_console() {}
 
-/// The tray icon's window on Windows, kept for balloon notifications from worker threads.
+/// The tray icon's window and its id with the shell on Windows, kept for balloon notifications from
+/// worker threads.
 static TRAY_WINDOW: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static TRAY_UID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 pub fn remember_tray(tray: &tray_icon::TrayIcon) {
     #[cfg(windows)]
-    TRAY_WINDOW.store(
-        tray.window_handle() as usize,
-        std::sync::atomic::Ordering::Relaxed,
-    );
+    if let Some(uid) = adb_tray::icons::windows_tray_uid(tray.id().as_ref()) {
+        TRAY_UID.store(uid, std::sync::atomic::Ordering::Relaxed);
+        TRAY_WINDOW.store(
+            tray.window_handle() as usize,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
     let _ = tray;
 }
 
@@ -60,8 +65,7 @@ pub fn tray_notification(title: &str, message: &str) -> bool {
         let mut data: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
         data.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
         data.hWnd = window as _;
-        // tray-icon numbers its icons from 1, and this program has exactly one.
-        data.uID = 1;
+        data.uID = TRAY_UID.load(std::sync::atomic::Ordering::Relaxed);
         data.uFlags = NIF_INFO;
         data.dwInfoFlags = NIIF_NONE;
         copy(&mut data.szInfoTitle, title);
@@ -70,7 +74,7 @@ pub fn tray_notification(title: &str, message: &str) -> bool {
     }
     #[cfg(not(windows))]
     {
-        let _ = (title, message, &TRAY_WINDOW);
+        let _ = (title, message, &TRAY_WINDOW, &TRAY_UID);
         false
     }
 }
@@ -137,13 +141,14 @@ pub fn open_shell(adb: &Path, serial: &str) -> std::io::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // start opens a new console window; the empty title argument keeps start from reading the
-        // quoted program path as the title.
-        let line = format!(
-            "/C start \"adb shell {serial}\" \"{}\" -s {serial} shell",
-            adb.display()
-        );
-        Command::new("cmd").raw_arg(line).spawn().map(|_| ())
+        use windows_sys::Win32::System::Threading::CREATE_NEW_CONSOLE;
+        // adb in a console window of its own. No cmd in between: the serial comes from the device,
+        // and cmd would read characters such as & and | in it as commands.
+        Command::new(adb)
+            .args(["-s", serial, "shell"])
+            .creation_flags(CREATE_NEW_CONSOLE)
+            .spawn()
+            .map(|_| ())
     }
     #[cfg(target_os = "macos")]
     {
