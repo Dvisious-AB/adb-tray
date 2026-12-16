@@ -162,10 +162,11 @@ fn main() {
                 let devices = adb
                     .as_ref()
                     .map(|adb| {
-                        let (_, output) =
+                        // Standard output only: adb's warnings on standard error are not devices.
+                        let output =
                             shared
                                 .tools
-                                .run(adb, &["devices", "-l"], Duration::from_secs(10));
+                                .stdout(adb, &["devices", "-l"], Duration::from_secs(10));
                         Device::parse(&String::from_utf8_lossy(&output))
                     })
                     .unwrap_or_default();

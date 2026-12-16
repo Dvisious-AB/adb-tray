@@ -42,9 +42,26 @@ pub fn phosphor(name: &str) -> Option<&'static str> {
         .map(|(_, svg)| *svg)
 }
 
+/// The id the Windows shell knows a tray icon by (`uID` in NOTIFYICONDATAW), from the icon's
+/// tray-icon id. tray-icon 0.26 does not expose it: `TrayIconBuilder::new()` names the icon
+/// `<pid>-<n>` with the next value of its counter, and `build()` takes the value after that as the
+/// shell id. Checked against tray-icon 0.26.1; `None` for an id of another shape.
+pub fn windows_tray_uid(tray_icon_id: &str) -> Option<u32> {
+    let (_, n) = tray_icon_id.rsplit_once('-')?;
+    n.parse::<u32>().ok()?.checked_add(1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_tray_uid_follows_the_builder_id() {
+        assert_eq!(windows_tray_uid("4242-1"), Some(2));
+        assert_eq!(windows_tray_uid("4242-7"), Some(8));
+        assert_eq!(windows_tray_uid("my-icon"), None);
+        assert_eq!(windows_tray_uid("1"), None);
+    }
 
     #[test]
     fn every_icon_renders() {
